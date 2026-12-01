@@ -5,6 +5,7 @@ public class GravityGlove : MonoBehaviour
 {
     public Transform aimPoint;
     public Transform catchPoint;
+    public Transform playerVR;
     public LineRenderer aimLine;
     private Rigidbody lockedObject;
 
@@ -16,17 +17,40 @@ public class GravityGlove : MonoBehaviour
 
     public float maxDistance = 10;
     public float travelTime = .5f;
+    public float gestureThreshold = 600;
+    private float angularSpeed;
+    private Quaternion previousRotation;
 
+    private Quaternion GetRelativeRotation()
+    {
+        return Quaternion.Inverse(playerVR.rotation) * aimPoint.rotation;
+    }
+
+    private void OnEnable()
+    {
+        previousRotation = GetRelativeRotation();
+    }
 
     private void Update()
     {
+        DetectMotion();
+
         if (pullAction.action.WasPressedThisFrame())
             LockObject();
 
         if (pullAction.action.WasReleasedThisFrame())
         {
-            PullObject();
-            lockedObject =  null;
+            lockedObject = null;
+        }
+
+        else if (pullAction.action.IsPressed() && lockedObject != null)
+        {
+            if (angularSpeed >= gestureThreshold)
+            {
+                PullObject();
+                lockedObject = null;
+            }
+
         }
 
         UpdateAimLine();
@@ -79,5 +103,15 @@ public class GravityGlove : MonoBehaviour
         aimLine.SetPosition(1, endPoint);
         aimLine.startColor = lineColor;
         aimLine.endColor = lineColor;
+    }
+
+    void DetectMotion()
+    {
+        Quaternion currentRotation = GetRelativeRotation();
+
+        float angle = Quaternion.Angle(previousRotation, currentRotation);
+        angularSpeed = angle/Mathf.Max(Time.unscaledDeltaTime, .0001f);
+
+        previousRotation = aimPoint.rotation;
     }
 }
